@@ -1,0 +1,26 @@
+Source used for this cleaned dataset:
+
+- /Users/khushinayak/Desktop/university_dataset.rtf
+- https://www.du.ac.in/
+- https://exam.du.ac.in/index.php?Home%2FAbout-Us=
+- https://fsr.du.ac.in/admission.html
+- https://beta.du.ac.in/collegedu/
+- https://exam.du.ac.in/index.php
+- https://exam.du.ac.in/exam/
+- https://exam.du.ac.in/old/grievances.html
+- https://exam.du.ac.in/old/result.html
+- https://exam.du.ac.in/old/Revaluation.html
+- https://durslt.du.ac.in/DU_ExamForm_ND2025/Login.aspx
+- https://durslt.du.ac.in/DUExamForm_CT100/Studentportal/Indexpage.aspx
+
+Cleaning approach:
+
+- extracted plain text from the RTF
+- reviewed public official University of Delhi pages for current admissions examination and affiliated-college terminology
+- removed OCR noise historical lists names and brochure fragments
+- kept operational university content relevant to admissions examinations academics colleges research and student services
+- rewrote noisy fragments and web page details into clean one-sentence training lines
+- narrowed the language model corpus to Delhi University admissions and examination workflows for more coherent generation
+- created a separate labeled query dataset for the classifier using Delhi University business categories
+
+This produces a model-ready corpus for the mini project while staying grounded in the source material.

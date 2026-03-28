@@ -1,0 +1,13 @@
+{
+  "max_len": 12,
+  "labels": [
+    "admission",
+    "affiliation",
+    "certificate",
+    "examination",
+    "fee",
+    "grievance",
+    "result",
+    "scholarship"
+  ]
+}
