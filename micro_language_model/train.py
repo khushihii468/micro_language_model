@@ -13,6 +13,8 @@ ARTIFACTS_DIR = BASE_DIR / "artifacts"
 MODEL_PATH = ARTIFACTS_DIR / "micro_lm.keras"
 TOKENIZER_PATH = ARTIFACTS_DIR / "tokenizer.json"
 META_PATH = ARTIFACTS_DIR / "metadata.json"
+START_TOKEN = "startseq"
+END_TOKEN = "endseq"
 
 
 def load_corpus(path: Path) -> list[str]:
@@ -21,7 +23,7 @@ def load_corpus(path: Path) -> list[str]:
         for raw_line in handle:
             line = raw_line.strip().lower()
             if line:
-                lines.append(line)
+                lines.append(f"{START_TOKEN} {line} {END_TOKEN}")
     return lines
 
 
@@ -48,8 +50,9 @@ def build_model(vocab_size: int, input_length: int) -> tf.keras.Model:
     model = tf.keras.Sequential(
         [
             tf.keras.layers.Input(shape=(input_length,)),
-            tf.keras.layers.Embedding(vocab_size, 32, mask_zero=True),
-            tf.keras.layers.Bidirectional(tf.keras.layers.LSTM(48, dropout=0.2)),
+            tf.keras.layers.Embedding(vocab_size, 48, mask_zero=True),
+            tf.keras.layers.GRU(96, return_sequences=True, dropout=0.15),
+            tf.keras.layers.GRU(64, dropout=0.15),
             tf.keras.layers.Dense(64, activation="relu"),
             tf.keras.layers.Dropout(0.2),
             tf.keras.layers.Dense(vocab_size, activation="softmax"),
@@ -58,7 +61,10 @@ def build_model(vocab_size: int, input_length: int) -> tf.keras.Model:
     model.compile(
         loss="sparse_categorical_crossentropy",
         optimizer=tf.keras.optimizers.Adam(learning_rate=0.001),
-        metrics=["accuracy"],
+        metrics=[
+            "accuracy",
+            tf.keras.metrics.SparseTopKCategoricalAccuracy(k=3, name="top3_accuracy"),
+        ],
     )
     return model
 
@@ -68,7 +74,14 @@ def save_artifacts(model, tokenizer, max_sequence_len: int):
     model.save(MODEL_PATH)
     TOKENIZER_PATH.write_text(tokenizer.to_json(), encoding="utf-8")
     META_PATH.write_text(
-        json.dumps({"max_sequence_len": max_sequence_len}, indent=2),
+        json.dumps(
+            {
+                "max_sequence_len": max_sequence_len,
+                "start_token": START_TOKEN,
+                "end_token": END_TOKEN,
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
 
@@ -119,8 +132,10 @@ def main():
     )
     final_loss = history.history["loss"][-1]
     final_accuracy = history.history["accuracy"][-1]
+    final_top3_accuracy = history.history["top3_accuracy"][-1]
     final_val_loss = history.history["val_loss"][-1]
     final_val_accuracy = history.history["val_accuracy"][-1]
+    final_val_top3_accuracy = history.history["val_top3_accuracy"][-1]
 
     save_artifacts(model, tokenizer, max_sequence_len)
 
@@ -128,8 +143,10 @@ def main():
     print(f"Saved tokenizer to: {TOKENIZER_PATH}")
     print(f"Final loss: {final_loss:.4f}")
     print(f"Final accuracy: {final_accuracy:.4f}")
+    print(f"Final top3_accuracy: {final_top3_accuracy:.4f}")
     print(f"Final val_loss: {final_val_loss:.4f}")
     print(f"Final val_accuracy: {final_val_accuracy:.4f}")
+    print(f"Final val_top3_accuracy: {final_val_top3_accuracy:.4f}")
 
 
 if __name__ == "__main__":

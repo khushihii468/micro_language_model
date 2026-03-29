@@ -181,10 +181,10 @@ BASE_PAGE = """
 
 
 try:
-    MODEL, TOKENIZER, MAX_SEQUENCE_LEN = load_artifacts()
+    MODEL, TOKENIZER, MAX_SEQUENCE_LEN, START_TOKEN, END_TOKEN = load_artifacts()
     LOAD_ERROR = None
 except FileNotFoundError:
-    MODEL = TOKENIZER = MAX_SEQUENCE_LEN = None
+    MODEL = TOKENIZER = MAX_SEQUENCE_LEN = START_TOKEN = END_TOKEN = None
     LOAD_ERROR = "Model artifacts are missing. Run train.py before starting the web app."
 
 try:
@@ -209,8 +209,23 @@ def index():
         elif LOAD_ERROR:
             error = LOAD_ERROR
         else:
-            next_word = predict_next_word(MODEL, TOKENIZER, MAX_SEQUENCE_LEN, seed_text)
-            generated_text = generate_text(MODEL, TOKENIZER, MAX_SEQUENCE_LEN, seed_text, steps=4)
+            next_word = predict_next_word(
+                MODEL,
+                TOKENIZER,
+                MAX_SEQUENCE_LEN,
+                seed_text,
+                START_TOKEN,
+                END_TOKEN,
+            )
+            generated_text = generate_text(
+                MODEL,
+                TOKENIZER,
+                MAX_SEQUENCE_LEN,
+                seed_text,
+                START_TOKEN,
+                END_TOKEN,
+                steps=4,
+            )
 
     return render_template_string(
         BASE_PAGE,
