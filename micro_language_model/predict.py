@@ -12,6 +12,7 @@ ARTIFACTS_DIR = BASE_DIR / "artifacts"
 MODEL_PATH = ARTIFACTS_DIR / "micro_lm.keras"
 TOKENIZER_PATH = ARTIFACTS_DIR / "tokenizer.json"
 META_PATH = ARTIFACTS_DIR / "metadata.json"
+WEAK_TAIL_WORDS = {"and", "or", "to", "for", "of", "the"}
 
 
 def load_artifacts():
@@ -91,19 +92,68 @@ def best_word(probabilities, tokenizer, banned_indices=None) -> str:
     return index_to_word(tokenizer, best_index)
 
 
+def prediction_banned_indices(tokenizer, start_token: str, end_token: str, exclude_weak_words: bool = True):
+    banned_words = {"<OOV>", start_token, end_token}
+    if exclude_weak_words:
+        banned_words.update(WEAK_TAIL_WORDS)
+    return {
+        tokenizer.word_index.get(word)
+        for word in banned_words
+        if tokenizer.word_index.get(word) is not None
+    }
+
+
+def top_predictions(probabilities, tokenizer, banned_indices=None, limit: int = 3):
+    if probabilities is None:
+        return []
+
+    clipped = np.asarray(probabilities, dtype=np.float64)
+    clipped = np.maximum(clipped, 1e-9)
+    valid_banned = {index for index in (banned_indices or set()) if index is not None and index >= 0}
+    if valid_banned:
+        clipped[list(valid_banned)] = 0.0
+
+    indices = np.argsort(clipped)[::-1]
+    predictions = []
+    for index in indices:
+        word = index_to_word(tokenizer, int(index))
+        if word == "<unknown>":
+            continue
+        predictions.append((word, float(clipped[index])))
+        if len(predictions) == limit:
+            break
+    return predictions
+
+
 def predict_next_word(model, tokenizer, max_sequence_len: int, seed_text: str, start_token: str, end_token: str) -> str:
     prepared_seed = prepare_seed_text(seed_text, start_token)
     probabilities = next_word_distribution(model, tokenizer, max_sequence_len, prepared_seed)
     if probabilities is None:
         return "<unknown>"
     banned = {
-        tokenizer.word_index.get("<OOV>", -1),
-        tokenizer.word_index.get(start_token, -1),
+        *prediction_banned_indices(tokenizer, start_token, end_token, exclude_weak_words=True),
     }
     word = best_word(probabilities, tokenizer, banned_indices=banned)
     if word == end_token:
         return "<end>"
     return word
+
+
+def predict_top_words(
+    model,
+    tokenizer,
+    max_sequence_len: int,
+    seed_text: str,
+    start_token: str,
+    end_token: str,
+    limit: int = 3,
+):
+    prepared_seed = prepare_seed_text(seed_text, start_token)
+    probabilities = next_word_distribution(model, tokenizer, max_sequence_len, prepared_seed)
+    if probabilities is None:
+        return []
+    banned = prediction_banned_indices(tokenizer, start_token, end_token, exclude_weak_words=True)
+    return top_predictions(probabilities, tokenizer, banned_indices=banned, limit=limit)
 
 
 def generate_text(
@@ -113,23 +163,24 @@ def generate_text(
     seed_text: str,
     start_token: str,
     end_token: str,
-    steps: int = 3,
-    top_k: int = 3,
-    temperature: float = 0.6,
+    steps: int = 2,
 ) -> str:
     generated = prepare_seed_text(seed_text, start_token)
     recent_words = generated.split()[-2:]
-    banned = {
-        tokenizer.word_index.get("<OOV>", -1),
-        tokenizer.word_index.get(start_token, -1),
-    }
-    for _ in range(steps):
+    banned = prediction_banned_indices(tokenizer, start_token, end_token, exclude_weak_words=False)
+    for step in range(steps):
         probabilities = next_word_distribution(model, tokenizer, max_sequence_len, generated)
         for recent_word in recent_words:
             banned_index = tokenizer.word_index.get(recent_word)
             if banned_index is not None:
                 banned.add(banned_index)
-        next_word = best_word(probabilities, tokenizer, banned_indices=banned)
+        candidates = top_predictions(probabilities, tokenizer, banned_indices=banned, limit=5)
+        next_word = "<unknown>"
+        for candidate_word, _score in candidates:
+            if candidate_word in WEAK_TAIL_WORDS:
+                continue
+            next_word = candidate_word
+            break
         if next_word in {"<unknown>", end_token}:
             break
         generated = f"{generated} {next_word}"
@@ -157,6 +208,15 @@ def main():
             start_token,
             end_token,
         )
+        top_words = predict_top_words(
+            model,
+            tokenizer,
+            max_sequence_len,
+            seed_text,
+            start_token,
+            end_token,
+            limit=3,
+        )
         generated = generate_text(
             model,
             tokenizer,
@@ -164,9 +224,11 @@ def main():
             seed_text,
             start_token,
             end_token,
-            steps=4,
         )
         print(f"Next word: {next_word}")
+        print("Top predictions:")
+        for rank, (word, score) in enumerate(top_words, start=1):
+            print(f"  {rank}. {word} ({score:.2%})")
         print(f"Generated text: {generated}")
 
 

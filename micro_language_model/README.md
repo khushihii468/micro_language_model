@@ -6,7 +6,8 @@ This mini project builds a small TensorFlow language model trained on university
 
 - learns domain vocabulary from university-related sentences
 - predicts the next word for a given input phrase
-- generates a few follow-up words for a simple demo
+- shows the top 3 next-word candidates for a clearer demo
+- generates a short follow-up completion instead of a long unstable sentence
 - includes a simple browser UI for project demonstration
 - includes a second TensorFlow model that classifies Delhi University queries into business categories
 
@@ -19,6 +20,7 @@ micro_language_model/
 ├── train_classifier.py
 ├── predict.py
 ├── predict_classifier.py
+├── evaluate_lm.py
 ├── app.py
 ├── requirements.txt
 └── artifacts/  # created after training
@@ -45,6 +47,12 @@ The training script prints `model.summary()` so you can show the parameter count
 
 ```bash
 python3 predict.py
+```
+
+## Evaluate Language Model
+
+```bash
+python3 evaluate_lm.py
 ```
 
 ## Train Query Classifier
@@ -76,16 +84,17 @@ Pages:
 
 Try inputs like:
 
-- `students can download`
-- `affiliated colleges must submit`
-- `the university will`
-- `exam fee must be`
+- `the examination branch publishes`
+- `students fill the examination form`
+- `the exam portal displays`
+- `the admission portal publishes`
 
 ## Notes
 
 - The dataset is intentionally small for a mini project.
 - The dataset includes cleaned content grounded in the provided RTF and public University of Delhi pages.
 - The language model is now focused on Delhi University admissions and examination text for better next-word behavior.
+- The UI now shows top-3 next-word predictions and a short completion to make the language-model demo easier to evaluate.
 - The classifier uses a small labeled Delhi University query dataset for categories like admission, examination, certificate, affiliation, fee, scholarship, grievance, and result.
 - You can improve results by adding more domain sentences to `data/university_text.txt`.
 - This is a micro domain language model, not a full large language model.

@@ -1,6 +1,6 @@
 from flask import Flask, render_template_string, request
 
-from predict import generate_text, load_artifacts, predict_next_word
+from predict import generate_text, load_artifacts, predict_next_word, predict_top_words
 from predict_classifier import classify_query, load_classifier_artifacts
 
 
@@ -94,6 +94,13 @@ BASE_PAGE = """
       display: grid;
       gap: 12px;
     }
+    .top-list {
+      margin: 0;
+      padding-left: 20px;
+    }
+    .top-list li {
+      margin: 6px 0;
+    }
     .result-box {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -155,8 +162,18 @@ BASE_PAGE = """
           <strong>Next Word</strong>
           <div>{{ next_word }}</div>
         </div>
+        {% if top_words %}
         <div class="result-box">
-          <strong>Generated Text</strong>
+          <strong>Top 3 Predictions</strong>
+          <ol class="top-list">
+            {% for word, score in top_words %}
+            <li>{{ word }} ({{ score }})</li>
+            {% endfor %}
+          </ol>
+        </div>
+        {% endif %}
+        <div class="result-box">
+          <strong>Short Completion</strong>
           <div>{{ generated_text }}</div>
         </div>
       </section>
@@ -199,6 +216,7 @@ except FileNotFoundError:
 def index():
     seed_text = ""
     next_word = None
+    top_words = []
     generated_text = None
     error = LOAD_ERROR
 
@@ -217,6 +235,18 @@ def index():
                 START_TOKEN,
                 END_TOKEN,
             )
+            top_words = [
+                (word, f"{score:.2%}")
+                for word, score in predict_top_words(
+                    MODEL,
+                    TOKENIZER,
+                    MAX_SEQUENCE_LEN,
+                    seed_text,
+                    START_TOKEN,
+                    END_TOKEN,
+                    limit=3,
+                )
+            ]
             generated_text = generate_text(
                 MODEL,
                 TOKENIZER,
@@ -224,22 +254,22 @@ def index():
                 seed_text,
                 START_TOKEN,
                 END_TOKEN,
-                steps=4,
             )
 
     return render_template_string(
         BASE_PAGE,
         seed_text=seed_text,
         next_word=next_word,
+        top_words=top_words,
         generated_text=generated_text,
         error=error,
         classification=None,
         confidence=None,
-        subtitle="Enter a Delhi University admissions or examination phrase and the model predicts the next word, then extends the text by a few words.",
+        subtitle="Enter a Delhi University admissions or examination phrase and the model predicts the next word, shows the top options, and gives a short completion.",
         input_label="Admissions Or Exam Text",
         placeholder="Example: the examination branch publishes",
         button_text="Generate",
-        hint_text='Try: "the examination branch publishes", "students fill the examination form", "the admission portal shows"',
+        hint_text='Try: "the examination branch publishes", "students fill the examination form", "the admission portal displays"',
     )
 
 
@@ -271,6 +301,7 @@ def classifier():
         BASE_PAGE,
         seed_text=seed_text,
         next_word=None,
+        top_words=[],
         generated_text=None,
         classification=classification,
         confidence=confidence,
